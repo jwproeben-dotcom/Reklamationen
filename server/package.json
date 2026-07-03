@@ -1,0 +1,15 @@
+{
+  "name": "reklamobil-business-central-proxy-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node business-central-proxy.example.mjs"
+  },
+  "dependencies": {
+    "@azure/msal-node": "^2.16.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}
