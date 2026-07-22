@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="ReklaMobil">
+  <defs>
+    <linearGradient id="g" x1="12" y1="12" x2="116" y2="116" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#90233e"/>
+      <stop offset="1" stop-color="#34101b"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#g)"/>
+  <path fill="#fff" d="M34 32h60a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H53l-19 15V96a10 10 0 0 1-10-10V42a10 10 0 0 1 10-10Z" opacity=".96"/>
+  <path fill="#781b32" d="M43 50h43a5 5 0 1 1 0 10H43a5 5 0 0 1 0-10Zm0 20h27a5 5 0 1 1 0 10H43a5 5 0 0 1 0-10Z"/>
+  <circle cx="90" cy="76" r="9" fill="#781b32"/>
+</svg>

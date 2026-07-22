@@ -1,0 +1,17 @@
+{
+  "name": "ReklaMobil – Reklamation erfassen",
+  "short_name": "ReklaMobil",
+  "description": "Mobiler Prototyp zur Erfassung von Reklamationen im Außendienst.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff8fa",
+  "theme_color": "#781b32",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
