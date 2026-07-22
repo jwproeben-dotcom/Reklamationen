@@ -769,3 +769,5 @@ textarea {
     min-height: 190px;
   }
 }
+
+.is-hidden { display: none !important; }

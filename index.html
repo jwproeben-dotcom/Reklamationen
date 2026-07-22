@@ -47,10 +47,11 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
+    const apiMode = location.port === "8787" || new URLSearchParams(location.search).get("api") === "1";
     window.CLAIM_APP_CONFIG = {
-      mode: "mock",
-      apiBaseUrl: "",
-      aiCleanupEndpoint: "",
+      mode: apiMode ? "api" : "mock",
+      apiBaseUrl: apiMode ? "/api" : "",
+      aiCleanupEndpoint: apiMode ? "/api/clean-description" : "",
       companyName: "Muster GmbH"
     };
   </script>

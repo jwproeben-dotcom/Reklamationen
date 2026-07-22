@@ -1,38 +1,53 @@
-# Optionaler Backend-Proxy – Beispiel
+# ReklaMobil Backend mit Business-Central-Adapter
 
-Dieser Ordner enthält eine grobe Node/Express-Vorlage für die spätere Business-Central-Anbindung.
+Dieses Backend ist die sichere Zwischenschicht zwischen Web-App und Microsoft Dynamics 365 Business Central.
 
-Wichtig: Das ist bewusst **kein fertiges Produktivbackend**, sondern eine technische Skizze.
-
-## Warum Backend?
-
-GitHub Pages kann nur statische Dateien ausliefern. Für Business Central braucht ihr aber einen sicheren Server, der:
-
-- OAuth2/Microsoft-Entra-Token holt
-- Rechte prüft
-- Business-Central-Endpoints kapselt
-- Fotos speichert
-- Reklamationen schreibt
-- Fehler protokolliert
-
-## Start der Beispielvorlage
+## Sofort lokal testen
 
 ```bash
 cd server
-cp .env.example .env
 npm install
-npm run dev
+cp .env.example .env
+npm start
 ```
 
-Dann `.env` mit euren echten Daten füllen.
+Danach im Browser öffnen:
 
-## Benötigte Abstimmung
+```text
+http://localhost:8787
+```
 
-Mit eurem Business-Central-Admin oder Partner klären:
+Im Standard steht `MOCK_MODE=true`. Damit laufen Suche, Textglättung und Absenden ohne Business-Central-Zugangsdaten. Gesendete Reklamationen werden lokal in `server/claims-db.json` gespeichert.
 
-- Tenant ID
-- Environment, z. B. Production oder Sandbox
-- Company ID
-- App Registration in Microsoft Entra ID
-- Berechtigungen in Business Central
-- konkrete API-Endpunkte oder Custom-AL-API
+## Echte Business-Central-Anbindung
+
+1. In Microsoft Entra eine App-Registrierung anlegen.
+2. Client Secret erzeugen.
+3. Der App Zugriff in Business Central geben.
+4. `.env` anpassen:
+
+```text
+MOCK_MODE=false
+TENANT_ID=...
+CLIENT_ID=...
+CLIENT_SECRET=...
+BC_ENVIRONMENT=Production
+BC_COMPANY_ID=...
+ALLOWED_ORIGIN=https://eure-app-domain.de
+```
+
+Die Auftragssuche nutzt im Beispiel die Standard-API `salesOrders` mit `salesOrderLines`. Lieferscheinlogik, Chargen, Baustellenfelder oder echte Reklamationsobjekte sind in vielen Navision-/Business-Central-Systemen individuell. Dafür ist meistens eine eigene AL Custom API sauberer.
+
+## Reklamationen nach Business Central schreiben
+
+Für produktives Schreiben ist vorgesehen, dass euer BC-Partner eine Custom API Page bereitstellt, zum Beispiel für eine Tabelle `ReklaMobil Claim`. Danach tragt ihr den Pfad ein:
+
+```text
+BC_RECLAMATION_API_PATH=/companies(<companyId>)/reklamobil/claims/v1.0/claims
+```
+
+Ohne diesen Pfad nimmt das Backend Reklamationen sicher entgegen und speichert sie lokal, schreibt aber noch nicht nach Business Central.
+
+## Warum Backend?
+
+Secrets dürfen nie in `index.html` oder JavaScript-Dateien stehen. Der Browser ruft nur dieses Backend auf. Das Backend holt per OAuth2 ein Token und spricht mit Business Central.

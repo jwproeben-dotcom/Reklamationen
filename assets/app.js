@@ -40,6 +40,7 @@
   const STEPS = [
     { id: "lookup", label: "Nummer" },
     { id: "product", label: "Produkt" },
+    { id: "batch", label: "Charge" },
     { id: "description", label: "Text" },
     { id: "photos", label: "Fotos" },
     { id: "category", label: "Fehler" },
@@ -52,6 +53,8 @@
     results: [],
     selectedOrder: null,
     selectedItem: null,
+    selectedBatch: "",
+    batchSource: "",
     description: "",
     category: "",
     photos: [],
@@ -76,7 +79,8 @@
     registerServiceWorker();
   }
 
-  function render() {
+  function render(options = {}) {
+    const shouldScroll = options.scrollToTop === true;
     renderStepper();
     switch (state.step) {
       case "lookup":
@@ -84,6 +88,9 @@
         break;
       case "product":
         renderProductSelection();
+        break;
+      case "batch":
+        renderBatchSelection();
         break;
       case "description":
         renderDescription();
@@ -101,7 +108,11 @@
         state.step = "lookup";
         renderLookup();
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (shouldScroll) {
+      window.requestAnimationFrame(() => {
+        document.querySelector(".workflow-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
   }
 
   function renderStepper() {
@@ -143,10 +154,10 @@
     const input = screen.querySelector("#lookupInput");
     const chips = screen.querySelectorAll("[data-demo]");
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       state.query = input.value.trim();
-      performLookup(state.query);
+      await performLookup(state.query);
     });
 
     input.addEventListener("input", () => {
@@ -164,34 +175,74 @@
     bindResultCards();
   }
 
-  function performLookup(rawQuery) {
+  async function performLookup(rawQuery) {
     const query = normalize(rawQuery);
     if (!query) {
       notify("Bitte zuerst eine Auftrags- oder Lieferscheinnummer eingeben.");
       return;
     }
 
-    state.results = DATA.orders.filter((order) => {
-      const haystack = [
-        order.orderNo,
-        order.deliveryNoteNo,
-        order.customerNo,
-        order.customerName
-      ].map(normalize);
-      return haystack.some((value) => value.includes(query));
-    });
-
     const resultContainer = document.getElementById("lookupResults");
-    resultContainer.innerHTML = renderLookupResults();
-    bindResultCards();
+    resultContainer.innerHTML = `<div class="info-box">Auftrag wird gesucht ...</div>`;
 
-    if (state.results.length === 0) {
-      notify("Kein Demo-Auftrag gefunden. Probiere eine der Demo-Nummern.");
-    } else if (state.results.length === 1) {
-      notify("Ein Auftrag gefunden.");
-    } else {
-      notify(`${state.results.length} passende Aufträge gefunden.`);
+    try {
+      if (CONFIG.mode === "api" && CONFIG.apiBaseUrl) {
+        const response = await fetch(`${CONFIG.apiBaseUrl.replace(/\/$/, "")}/orders?number=${encodeURIComponent(rawQuery.trim())}`);
+        if (!response.ok) {
+          throw new Error(`API returned ${response.status}`);
+        }
+        const payload = await response.json();
+        state.results = (payload.orders || []).map(mapApiOrder);
+      } else {
+        state.results = DATA.orders.filter((order) => {
+          const haystack = [
+            order.orderNo,
+            order.deliveryNoteNo,
+            order.customerNo,
+            order.customerName
+          ].map(normalize);
+          return haystack.some((value) => value.includes(query));
+        });
+      }
+
+      resultContainer.innerHTML = renderLookupResults();
+      bindResultCards();
+
+      if (state.results.length === 0) {
+        notify(CONFIG.mode === "api" ? "Kein Auftrag gefunden." : "Kein Demo-Auftrag gefunden. Probiere eine der Demo-Nummern.");
+      } else if (state.results.length === 1) {
+        notify("Ein Auftrag gefunden.");
+      } else {
+        notify(`${state.results.length} passende Aufträge gefunden.`);
+      }
+    } catch (error) {
+      console.error(error);
+      resultContainer.innerHTML = `<div class="error-box">Die Suche konnte nicht ausgeführt werden. Prüfe Backend/API-Konfiguration.</div>`;
+      notify("Suche fehlgeschlagen.");
     }
+  }
+
+  function mapApiOrder(order) {
+    return {
+      id: order.id || order.systemId || order.orderNo || crypto.randomUUID?.() || String(Date.now()),
+      orderNo: order.orderNo || order.number || "—",
+      deliveryNoteNo: order.deliveryNoteNo || order.shipmentNo || "—",
+      date: order.date || order.orderDate || "",
+      customerNo: order.customerNo || order.sellToCustomerNo || "—",
+      customerName: order.customerName || order.sellToCustomerName || "Unbekannter Kunde",
+      project: order.project || order.externalDocumentNo || "",
+      address: order.address || [order.shipToAddressLine1, order.shipToPostCode, order.shipToCity].filter(Boolean).join(", "),
+      contact: order.contact || order.contactName || "",
+      items: (order.items || order.lines || []).map((item, index) => ({
+        id: item.id || item.lineId || `${order.id || order.orderNo}-${index}`,
+        itemNo: item.itemNo || item.number || "—",
+        description: item.description || "Ohne Beschreibung",
+        quantity: item.quantity || item.quantityText || "",
+        batch: item.batch || item.lotNo || "",
+        batches: (item.batches || item.productionBatches || item.lotNos || [item.batch || item.lotNo]).filter(Boolean).slice(0, 3),
+        dimensions: item.dimensions || ""
+      }))
+    };
   }
 
   function renderLookupResults() {
@@ -238,8 +289,10 @@
         }
         state.selectedOrder = order;
         state.selectedItem = null;
+        state.selectedBatch = "";
+        state.batchSource = "";
         state.step = "product";
-        render();
+        render({ scrollToTop: true });
       });
     });
   }
@@ -278,7 +331,7 @@
 
     screen.querySelector("#backToLookup").addEventListener("click", () => {
       state.step = "lookup";
-      render();
+      render({ scrollToTop: true });
     });
 
     screen.querySelectorAll("[data-item-id]").forEach((button) => {
@@ -289,9 +342,105 @@
           return;
         }
         state.selectedItem = item;
-        state.step = "description";
-        render();
+        state.selectedBatch = "";
+        state.batchSource = "";
+        state.step = "batch";
+        render({ scrollToTop: true });
       });
+    });
+  }
+
+  function renderBatchSelection() {
+    ensureOrderAndItemOrReset();
+
+    const item = state.selectedItem;
+    const batches = Array.from(new Set((item.batches || [item.batch]).filter((value) => value && value !== "—"))).slice(0, 3);
+    const customSelected = state.batchSource === "manual";
+
+    screen.innerHTML = `
+      <div class="screen-header">
+        <div class="screen-title">
+          <h2>Produktionscharge auswählen</h2>
+          <p>Die Charge steht auf dem Palettenetikett. Wähle einen Vorschlag aus Business Central oder trage die tatsächlich gelieferte Charge selbst ein.</p>
+        </div>
+      </div>
+
+      ${renderCustomerBanner(state.selectedOrder)}
+      ${renderSelectedProductBanner(item, false)}
+
+      <form class="form-grid" id="batchForm" autocomplete="off">
+        <div class="field">
+          <label for="batchSelect">Produktionscharge</label>
+          <select id="batchSelect" required>
+            <option value="">Bitte auswählen</option>
+            ${batches.map((batch) => `<option value="${escapeHtml(batch)}" ${state.batchSource === "bc" && state.selectedBatch === batch ? "selected" : ""}>${escapeHtml(batch)}</option>`).join("")}
+            <option value="__manual__" ${customSelected ? "selected" : ""}>Nicht aufgeführt – selbst eintragen</option>
+          </select>
+          <span class="field-hint">Maximal drei zugeordnete Chargen werden aus Business Central angezeigt.</span>
+        </div>
+
+        <div class="field ${customSelected ? "" : "is-hidden"}" id="manualBatchField">
+          <label for="manualBatchInput">Charge vom Palettenetikett</label>
+          <input id="manualBatchInput" type="text" maxlength="40" placeholder="z. B. HDW 3" value="${customSelected ? escapeHtml(state.selectedBatch) : ""}" autocapitalize="characters" />
+          <span class="field-hint">Bitte die Bezeichnung exakt vom Etikett übernehmen.</span>
+        </div>
+
+        ${batches.length === 0 ? `<div class="warning-box">Für diese Position ist keine Charge hinterlegt. Bitte die Charge vom Palettenetikett manuell eintragen.</div>` : ""}
+
+        <div class="button-row">
+          <button class="ghost-btn" type="button" id="backToProduct">Zurück</button>
+          <button class="primary-btn" type="submit">Weiter zur Beschreibung</button>
+        </div>
+      </form>
+    `;
+
+    const form = screen.querySelector("#batchForm");
+    const select = screen.querySelector("#batchSelect");
+    const manualField = screen.querySelector("#manualBatchField");
+    const manualInput = screen.querySelector("#manualBatchInput");
+
+    if (batches.length === 0 && !state.batchSource) {
+      select.value = "__manual__";
+      state.batchSource = "manual";
+      manualField.classList.remove("is-hidden");
+    }
+
+    select.addEventListener("change", () => {
+      const manual = select.value === "__manual__";
+      manualField.classList.toggle("is-hidden", !manual);
+      if (manual) {
+        state.batchSource = "manual";
+        state.selectedBatch = manualInput.value.trim();
+        window.requestAnimationFrame(() => manualInput.focus({ preventScroll: true }));
+      } else {
+        state.batchSource = select.value ? "bc" : "";
+        state.selectedBatch = select.value;
+      }
+    });
+
+    manualInput.addEventListener("input", () => {
+      state.selectedBatch = manualInput.value;
+      state.batchSource = "manual";
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const isManual = select.value === "__manual__";
+      const value = (isManual ? manualInput.value : select.value).trim();
+      if (!value) {
+        notify("Bitte eine Produktionscharge auswählen oder eintragen.");
+        (isManual ? manualInput : select).focus({ preventScroll: true });
+        return;
+      }
+      state.selectedBatch = value;
+      state.batchSource = isManual ? "manual" : "bc";
+      state.step = "description";
+      render({ scrollToTop: true });
+    });
+
+    screen.querySelector("#backToProduct").addEventListener("click", () => {
+      state.step = "product";
+      render({ scrollToTop: true });
     });
   }
 
@@ -331,7 +480,7 @@
       </div>
 
       <div class="button-row">
-        <button class="ghost-btn" type="button" id="backToProduct">Zurück</button>
+        <button class="ghost-btn" type="button" id="backToBatch">Zurück</button>
         <button class="primary-btn" type="button" id="toPhotos">Weiter zu Fotos</button>
       </div>
     `;
@@ -369,10 +518,10 @@
       startDictation({ textarea, status, micButton, charCount });
     });
 
-    screen.querySelector("#backToProduct").addEventListener("click", () => {
+    screen.querySelector("#backToBatch").addEventListener("click", () => {
       stopDictation();
-      state.step = "product";
-      render();
+      state.step = "batch";
+      render({ scrollToTop: true });
     });
 
     screen.querySelector("#toPhotos").addEventListener("click", () => {
@@ -383,7 +532,7 @@
         return;
       }
       state.step = "photos";
-      render();
+      render({ scrollToTop: true });
     });
   }
 
@@ -576,12 +725,12 @@
 
     screen.querySelector("#backToDescription").addEventListener("click", () => {
       state.step = "description";
-      render();
+      render({ scrollToTop: true });
     });
 
     screen.querySelector("#toCategory").addEventListener("click", () => {
       state.step = "category";
-      render();
+      render({ scrollToTop: true });
     });
   }
 
@@ -702,7 +851,7 @@
 
     screen.querySelector("#backToPhotos").addEventListener("click", () => {
       state.step = "photos";
-      render();
+      render({ scrollToTop: true });
     });
 
     screen.querySelector("#submitClaim").addEventListener("click", async () => {
@@ -723,7 +872,7 @@
           submitResult
         };
         state.step = "done";
-        render();
+        render({ scrollToTop: true });
       } catch (error) {
         button.disabled = false;
         button.textContent = "Reklamation absenden";
@@ -751,6 +900,10 @@
         <div class="summary-row">
           <dt>Produkt</dt>
           <dd>${escapeHtml(item.itemNo)} · ${escapeHtml(item.description)}</dd>
+        </div>
+        <div class="summary-row">
+          <dt>Produktionscharge</dt>
+          <dd>${escapeHtml(state.selectedBatch)}${state.batchSource === "manual" ? " · manuell erfasst" : ""}</dd>
         </div>
         <div class="summary-row">
           <dt>Beschreibung</dt>
@@ -794,7 +947,9 @@
         itemNo: item.itemNo,
         description: item.description,
         quantity: item.quantity,
-        batch: item.batch,
+        batch: state.selectedBatch,
+        batchSource: state.batchSource,
+        bcAssignedBatches: (item.batches || [item.batch]).filter(Boolean).slice(0, 3),
         dimensions: item.dimensions
       },
       problem: {
@@ -809,7 +964,7 @@
         originalSize: photo.originalSize,
         dataUrl: photo.dataUrl
       })),
-      appVersion: "1.0.0-prototype"
+      appVersion: "1.1.0-production-batch"
     };
   }
 
@@ -859,7 +1014,7 @@
   function renderDone() {
     if (!state.submittedClaim) {
       state.step = "lookup";
-      render();
+      render({ scrollToTop: true });
       return;
     }
 
@@ -974,7 +1129,7 @@
     state.category = "";
     state.photos = [];
     state.submittedClaim = null;
-    render();
+    render({ scrollToTop: true });
   }
 
   function renderCustomerBanner(order) {
@@ -988,11 +1143,11 @@
     `;
   }
 
-  function renderSelectedProductBanner(item) {
+  function renderSelectedProductBanner(item, showBatch = true) {
     return `
       <div class="customer-banner">
         <strong>${escapeHtml(item.description)}</strong>
-        <span>Artikel ${escapeHtml(item.itemNo)} · ${escapeHtml(item.quantity)} · Charge ${escapeHtml(item.batch)}</span>
+        <span>Artikel ${escapeHtml(item.itemNo)} · ${escapeHtml(item.quantity)}${showBatch && state.selectedBatch ? ` · Produktionscharge ${escapeHtml(state.selectedBatch)}` : ""}</span>
       </div>
     `;
   }
@@ -1000,7 +1155,7 @@
   function ensureOrderOrReset() {
     if (!state.selectedOrder) {
       state.step = "lookup";
-      render();
+      render({ scrollToTop: true });
       throw new Error("No order selected");
     }
   }
