@@ -80,3 +80,12 @@ Die produktive Business-Central-Anbindung braucht eure echten Systemdaten: Tenan
 ## Produktionscharge
 
 Nach der Produktauswahl ist die Produktionscharge ein Pflichtschritt. Die App zeigt maximal drei dem Produkt zugeordnete Chargen aus Business Central. Über „Nicht aufgeführt – selbst eintragen“ kann die tatsächlich auf dem Palettenetikett sichtbare Bezeichnung, zum Beispiel `HDW 3`, erfasst werden. Die Reklamation speichert zusätzlich, ob die Charge aus Business Central gewählt oder manuell eingegeben wurde.
+
+
+## Version 1.2 – Korrekturen
+
+- Die Seite behält bei jeder Eingabe und Auswahl ihre aktuelle Scrollposition.
+- Die Produktionscharge wird erst nach der Produktauswahl angezeigt.
+- Die Chargenliste stammt ausschließlich aus der zuvor ausgewählten Produktposition.
+- Pro Produkt werden maximal drei BC-Chargen angeboten; eine manuelle Eingabe bleibt möglich.
+- Der Service Worker wurde aktualisiert, damit nicht versehentlich eine alte App-Version aus dem Browser-Cache geladen wird.

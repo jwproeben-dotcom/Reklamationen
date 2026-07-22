@@ -80,7 +80,11 @@
   }
 
   function render(options = {}) {
-    const shouldScroll = options.scrollToTop === true;
+    // Mobile browsers can jump to the top when a screen is rebuilt with innerHTML.
+    // Preserve the exact viewport position for every render. Step changes therefore
+    // never move the user unless they scroll themselves.
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
     renderStepper();
     switch (state.step) {
       case "lookup":
@@ -108,11 +112,9 @@
         state.step = "lookup";
         renderLookup();
     }
-    if (shouldScroll) {
-      window.requestAnimationFrame(() => {
-        document.querySelector(".workflow-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    }
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: "auto" });
+    });
   }
 
   function renderStepper() {
@@ -136,7 +138,7 @@
         <div class="field">
           <label for="lookupInput">Auftrags- oder Lieferscheinnummer</label>
           <div class="input-row">
-            <input id="lookupInput" type="search" inputmode="search" placeholder="z. B. RA-10042 oder LS-2026-0412" value="${escapeHtml(state.query)}" autofocus />
+            <input id="lookupInput" type="search" inputmode="search" placeholder="z. B. RA-10042 oder LS-2026-0412" value="${escapeHtml(state.query)}" />
             <button class="primary-btn" type="submit">Suchen</button>
           </div>
           <span class="field-hint">Demo-Nummern: RA-10042, LS-2026-0520, RA-10110.</span>
@@ -305,7 +307,7 @@
       <div class="screen-header">
         <div class="screen-title">
           <h2>Produkt auswählen</h2>
-          <p>Der Auftrag ist gefunden. Jetzt nur noch die betroffene Position antippen.</p>
+          <p>Der Auftrag ist gefunden. Zuerst die betroffene Position auswählen. Die zugehörigen Produktionschargen erscheinen ausschließlich im nächsten Schritt.</p>
         </div>
         <button class="ghost-btn" type="button" id="backToLookup">Zurück</button>
       </div>
@@ -322,7 +324,7 @@
             <h3>${escapeHtml(item.description)}</h3>
             <div class="meta-grid">
               <div><strong>Maße:</strong> ${escapeHtml(item.dimensions)}</div>
-              <div><strong>Charge:</strong> ${escapeHtml(item.batch)}</div>
+              <div><strong>Menge:</strong> ${escapeHtml(item.quantity)}</div>
             </div>
           </button>
         `).join("")}
@@ -361,7 +363,7 @@
       <div class="screen-header">
         <div class="screen-title">
           <h2>Produktionscharge auswählen</h2>
-          <p>Die Charge steht auf dem Palettenetikett. Wähle einen Vorschlag aus Business Central oder trage die tatsächlich gelieferte Charge selbst ein.</p>
+          <p>Für das zuvor ausgewählte Produkt werden hier maximal drei zugeordnete Chargen angezeigt. Alternativ kann die Charge vom Palettenetikett manuell eingetragen werden.</p>
         </div>
       </div>
 
@@ -964,7 +966,7 @@
         originalSize: photo.originalSize,
         dataUrl: photo.dataUrl
       })),
-      appVersion: "1.1.0-production-batch"
+      appVersion: "1.2.0-product-specific-batch-scroll-fix"
     };
   }
 

@@ -25,8 +25,8 @@ window.REKLA_MOCK_DATA = {
           itemNo: "SO-ARB-8",
           description: "Sockelleiste Arbon weinrot matt, 8 cm",
           quantity: "110 lfm",
-          batch: "CH-26-0619-A",
-          batches: ["CH-26-0619-A", "HDW 3", "HDW 4"],
+          batch: "SO-26-0619-A",
+          batches: ["SO-26-0619-A", "SOCKEL 2"],
           dimensions: "8 × 60 cm"
         },
         {
@@ -96,8 +96,8 @@ window.REKLA_MOCK_DATA = {
           itemNo: "DEK-CRA-LINE",
           description: "Dekorfliese Craft Line creme",
           quantity: "12 Kartons",
-          batch: "CH-26-0628-B",
-          batches: ["CH-26-0628-B", "HDW 3"],
+          batch: "DEK-26-0628-D",
+          batches: ["DEK-26-0628-D", "DEK 5"],
           dimensions: "30 × 90 × 0,9 cm"
         },
         {
